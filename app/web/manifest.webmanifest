@@ -1,7 +1,7 @@
 {
   "name": "Gasolina PR",
   "short_name": "Gasolina PR",
-  "description": "Live map of gas prices across Puerto Rico, with saved stations and directions.",
+  "description": "Mapa de precios de gasolina en todo Puerto Rico, con estaciones guardadas y cómo llegar.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

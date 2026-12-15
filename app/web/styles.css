@@ -117,8 +117,9 @@ input,select{font:inherit;color:inherit}
 .pin.cheap b{background:var(--cheap)} .pin.mid b{background:var(--mid)} .pin.dear b{background:var(--dear)} .pin.unk b{background:#636366}
 .pin.fav b{outline:2.5px solid var(--yellow);outline-offset:0}
 .pin.sel b{transform:scale(1.15)}
-.pin small{font-weight:600;opacity:.9;margin-left:3px}
-.dot-pin b{padding:0;width:12px;height:12px;border-radius:50%}
+.pin small{font-weight:600;opacity:.85;margin-left:1px;font-size:10.5px}
+.dot-pin{transform:translate(-50%,-50%)}
+.dot-pin b{padding:0;width:11px;height:11px;border-radius:50%;border-width:1.5px}
 .me-dot{width:18px;height:18px;border-radius:50%;background:var(--tint);border:3px solid #fff;box-shadow:0 0 0 6px rgba(0,122,255,.2),0 1px 4px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
 
 .route-card{position:absolute;left:12px;right:70px;bottom:calc(var(--tabbar-h) + 8px);z-index:1000;border-radius:16px;padding:12px 14px;max-width:460px}

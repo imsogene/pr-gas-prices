@@ -68,7 +68,7 @@ const fmtL = (perL, digits) => {
   return "$" + v.toFixed(digits ?? (settings.unit === "L" ? 3 : 2));
 };
 const unitLabel = () => settings.unit === "L" ? "/L" : "/gal";
-const niceDate = iso => new Date(iso + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const niceDate = iso => new Date(iso + "T12:00").toLocaleDateString("es-PR", { month: "short", day: "numeric", year: "numeric" });
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
 
 let latestDate = null, wholesale = [], brandPrice = new Map(), islandAvg = {};
@@ -151,7 +151,7 @@ async function loadPrices() {
   const bundled = window.GASPR_BUNDLED_DATA;   // data/gas_data.js: works where fetch can't (file://)
   if (bundled && (!DATA || Object.keys(bundled.reports).sort().pop() > Object.keys(DATA.reports).sort().pop())) { DATA = bundled; dataSource = "data/gas_data.js"; }
   const last = store.get("lastData", null);
-  if (last && (!DATA || Object.keys(last.reports).sort().pop() > Object.keys(DATA.reports).sort().pop())) { DATA = last; dataSource = "saved copy"; }
+  if (last && (!DATA || Object.keys(last.reports).sort().pop() > Object.keys(DATA.reports).sort().pop())) { DATA = last; dataSource = "copia guardada"; }
   if (!DATA) DATA = null;
   else store.set("lastData", DATA);
   if (DATA) computePrices();
@@ -167,7 +167,7 @@ function osmToStation(e) {
   const town = t["addr:city"] || t["is_in:municipality"] || t["is_in"] || "";
   return {
     id: e.type[0] + e.id, lat, lon,
-    name: t.name || t.brand || (brand ? brand.label : "Gas station"),
+    name: t.name || t.brand || (brand ? brand.label : "Gasolinera"),
     brandText, brand: brand ? { key: brand.key } : null,
     addr: [street, town].filter(Boolean).join(", "),
     hours: t.opening_hours || "", phone: t.phone || t["contact:phone"] || ""
@@ -215,10 +215,10 @@ function distKm(a, b) {
 const fmtDist = km => settings.dist === "mi" ? (km * 0.621371).toFixed(km < 16 ? 1 : 0) + " mi" : km.toFixed(km < 10 ? 1 : 0) + " km";
 function locate(silent) {
   return new Promise(res => {
-    if (!navigator.geolocation) { if (!silent) toast("Location isn't available on this device. Long-press the map to set where you are."); return res(null); }
+    if (!navigator.geolocation) { if (!silent) toast("La ubicación no está disponible en este dispositivo. Mantén presionado el mapa para marcar dónde estás."); return res(null); }
     navigator.geolocation.getCurrentPosition(p => {
       me = { lat: p.coords.latitude, lon: p.coords.longitude, at: Date.now() }; store.set("me", me); drawMe(); res(me);
-    }, () => { if (!silent) toast("Couldn't get your location. Long-press (or right-click) the map to set it."); res(null); },
+    }, () => { if (!silent) toast("No se pudo obtener tu ubicación. Mantén presionado el mapa (o clic derecho) para marcarla."); res(null); },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
   });
 }
@@ -243,9 +243,8 @@ function initMap() {
   setTiles(); dark.addEventListener?.("change", setTiles);
   markerLayer = L.layerGroup().addTo(map);
   routeLayer = L.layerGroup().addTo(map);
-  let lastDetail = null;
-  map.on("zoomend", () => { const d = map.getZoom() >= 12; if (d !== lastDetail) { lastDetail = d; drawMarkers(); } });
-  map.on("contextmenu", e => { me = { lat: e.latlng.lat, lon: e.latlng.lng, at: Date.now(), manual: true }; store.set("me", me); drawMe(); toast("Your location is set here."); });
+  map.on("zoomend", drawMarkers);
+  map.on("contextmenu", e => { me = { lat: e.latlng.lat, lon: e.latlng.lng, at: Date.now(), manual: true }; store.set("me", me); drawMe(); toast("Tu ubicación quedó marcada aquí."); });
   drawMe();
 }
 function priceClasses(fuel) {
@@ -258,18 +257,36 @@ function priceClasses(fuel) {
     return t < 0.34 ? "cheap" : t > 0.66 ? "dear" : "mid";
   };
 }
+/** Pin text: always dollars per liter, the way Puerto Rico pumps post prices. */
+const pinPrice = p => `${p.kind === "average" ? "~" : ""}$${p.perL.toFixed(3)}<small>/L</small>${p.kind === "reported" ? "<small>✓</small>" : ""}`;
 function drawMarkers() {
   if (!map || !DATA) return;
   markerLayer.clearLayers(); markers.clear();
-  const fuel = settings.fuel, detail = map.getZoom() >= 12, cls = priceClasses(fuel);
+  const fuel = settings.fuel, zoom = map.getZoom(), cls = priceClasses(fuel);
   const q = norm($("#search").value);
-  for (const st of stations) {
-    if (q && !norm(st.name + " " + st.brandText + " " + st.addr).includes(q)) continue;
-    const p = stationPrice(st, fuel);
-    const c = ["pin", cls(p), favs[st.id] ? "fav" : "", selected === st.id ? "sel" : "", detail ? "" : "dot-pin"].join(" ");
-    const label = detail ? `${p.kind === "average" ? "~" : ""}${fmtL(p.perL, 2)}${p.kind === "reported" ? "<small>✓</small>" : ""}` : "";
-    const icon = L.divIcon({ className: "", html: `<div class="${c}"><b>${label}</b>${detail ? "<i></i>" : ""}</div>`, iconSize: [0, 0] });
-    const m = L.marker([st.lat, st.lon], { icon, zIndexOffset: favs[st.id] ? 500 : (p.kind === "average" ? -100 : 0), title: st.name, keyboard: true })
+  const list = stations.filter(st => !q || norm(st.name + " " + st.brandText + " " + st.addr).includes(q))
+    .map(st => ({ st, p: stationPrice(st, fuel) }));
+  // Every pin shows its price when zoomed in. Zoomed out, labels would pile up, so the map is
+  // labels go to saved stations first, then the cheapest, wherever they don't overlap;
+  // the rest show as small dots until you zoom in.
+  const labelled = new Set();
+  if (zoom >= 15) list.forEach(x => labelled.add(x.st.id));
+  else {
+    const W = 86, H = 30, placed = [];
+    const ranked = list.map(x => ({ x, pt: map.project([x.st.lat, x.st.lon], zoom),
+      rank: (favs[x.st.id] ? -10 : 0) + (x.p.kind === "average" ? 5 : 0) + x.p.perL })).sort((a, b) => a.rank - b.rank);
+    for (const r of ranked) {
+      const box = [r.pt.x - W / 2, r.pt.y - H - 6, r.pt.x + W / 2, r.pt.y];   // label sits above its point
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      placed.push(box); labelled.add(r.x.st.id);
+    }
+  }
+  for (const { st, p } of list) {
+    const lab = labelled.has(st.id);
+    const c = ["pin", cls(p), favs[st.id] ? "fav" : "", selected === st.id ? "sel" : "", lab ? "" : "dot-pin"].join(" ");
+    const icon = L.divIcon({ className: "", html: `<div class="${c}"><b>${lab ? pinPrice(p) : ""}</b>${lab ? "<i></i>" : ""}</div>`, iconSize: [0, 0] });
+    const z = (lab ? 1000 : 0) + (favs[st.id] ? 500 : 0) + (p.kind === "average" ? -100 : 0);
+    const m = L.marker([st.lat, st.lon], { icon, zIndexOffset: z, title: st.name, keyboard: true })
       .on("click", () => openStation(st.id));
     m.addTo(markerLayer); markers.set(st.id, m);
   }
@@ -295,37 +312,37 @@ function openStation(id) {
   const d = me ? distKm(me, st) : null;
   const fuelTiles = FUELS.map(([k, label, col]) => {
     const p = stationPrice(st, k);
-    const note = p.kind === "reported" ? "You saw · " + new Date(p.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-      : p.kind === "estimate" ? "Estimate" : "Island avg.";
+    const note = p.kind === "reported" ? "Lo viste · " + new Date(p.at).toLocaleDateString("es-PR", { month: "short", day: "numeric" })
+      : p.kind === "estimate" ? "Estimado" : "Prom. isla";
     return `<div class="tile"><div class="k"><i style="background:var(${col})"></i>${label}</div><div class="n">${fmtL(p.perL)}</div><div class="d">${note}</div></div>`;
   }).join("");
   const p0 = stationPrice(st, "regular");
   const how = p0.kind === "average"
-    ? `We don't know which wholesaler supplies this station, so this uses the island-wide DACO wholesale average plus a ${"$" + settings.margin.toFixed(2)}/L station margin.`
-    : `Based on ${esc((brandPrice.get(st.brand.key)?.sources || []).join(", "))} wholesale prices from DACO's ${niceDate(latestDate)} report plus a ${"$" + settings.margin.toFixed(2)}/L station margin.`;
+    ? `No sabemos qué mayorista le vende a esta estación, así que usamos el promedio de los mayoristas de DACO en la isla más un margen de ${"$" + settings.margin.toFixed(2)}/L para la estación.`
+    : `Basado en los precios al por mayor de ${esc((brandPrice.get(st.brand.key)?.sources || []).join(", "))} del informe de DACO del ${niceDate(latestDate)}, más un margen de ${"$" + settings.margin.toFixed(2)}/L para la estación.`;
   const isFav = !!favs[id];
   openSheet(`
     <div class="sheet-head">${brandBadge(st, true)}
       <div style="min-width:0"><h2>${esc(st.name)}</h2>
       <div class="sub">${esc(st.addr || st.brandText || "Puerto Rico")}${d != null ? " · " + fmtDist(d) : ""}</div></div>
-      <button class="sheet-close" data-act="close" aria-label="Close">✕</button></div>
+      <button class="sheet-close" data-act="close" aria-label="Cerrar">✕</button></div>
     <div class="fuelrow">${fuelTiles}</div>
     <div class="btn-row">
-      <button class="btn fill" data-act="route">Directions</button>
-      <button class="btn ${isFav ? "gray" : "tinted"}" data-act="fav">${isFav ? "★ Saved" : "☆ Save"}</button>
+      <button class="btn fill" data-act="route">Cómo llegar</button>
+      <button class="btn ${isFav ? "gray" : "tinted"}" data-act="fav">${isFav ? "★ Guardada" : "☆ Guardar"}</button>
     </div>
-    <div class="group-h">Saw a different price?</div>
+    <div class="group-h">¿Viste otro precio?</div>
     <div class="group">
       <div class="cell"><div class="field" style="flex:1">
         <select id="rep-fuel" style="flex:0 0 108px">${FUELS.map(([k, l]) => `<option value="${k}" ${k === settings.fuel ? "selected" : ""}>${l}</option>`).join("")}</select>
         <input id="rep-price" type="number" inputmode="decimal" step="0.001" min="0" placeholder="${settings.unit === "L" ? "1.059" : "4.01"} ${unitLabel()}">
-        <button class="btn small fill" data-act="report">Save</button></div></div>
+        <button class="btn small fill" data-act="report">Guardar</button></div></div>
     </div>
-    <div class="group-f">Prices you enter stay on this device and show on the map for 7 days.</div>
+    <div class="group-f">Los precios que entres se quedan en este dispositivo y salen en el mapa por 7 días.</div>
     <div class="group">
-      ${st.hours ? `<div class="cell"><div class="main"><div class="s">Hours</div><div class="t">${esc(st.hours)}</div></div></div>` : ""}
-      ${st.phone ? `<a class="cell tap" href="tel:${esc(st.phone)}" style="color:inherit;text-decoration:none"><div class="main"><div class="s">Phone</div><div class="t" style="color:var(--tint)">${esc(st.phone)}</div></div></a>` : ""}
-      <div class="cell"><div class="main"><div class="s">How this price is worked out</div><div style="font-size:15px;line-height:1.4;margin-top:2px">${how}</div></div></div>
+      ${st.hours ? `<div class="cell"><div class="main"><div class="s">Horario</div><div class="t">${esc(st.hours)}</div></div></div>` : ""}
+      ${st.phone ? `<a class="cell tap" href="tel:${esc(st.phone)}" style="color:inherit;text-decoration:none"><div class="main"><div class="s">Teléfono</div><div class="t" style="color:var(--tint)">${esc(st.phone)}</div></div></a>` : ""}
+      <div class="cell"><div class="main"><div class="s">Cómo se calcula este precio</div><div style="font-size:15px;line-height:1.4;margin-top:2px">${how}</div></div></div>
     </div>`);
   $("#sheet-body").onclick = async e => {
     const a = e.target.closest("[data-act]")?.dataset.act; if (!a) return;
@@ -334,12 +351,12 @@ function openStation(id) {
     if (a === "route") { closeSheet(); showTab("map"); routeTo(st); }
     if (a === "report") {
       const v = parseFloat($("#rep-price").value), f = $("#rep-fuel").value;
-      if (!(v > 0)) return toast("Enter the price on the sign.");
+      if (!(v > 0)) return toast("Entra el precio del letrero.");
       const perL = settings.unit === "L" ? v : v / LPG;
-      if (perL < 0.3 || perL > 3) return toast("That price looks off. Check the unit in Settings.");
+      if (perL < 0.3 || perL > 3) return toast("Ese precio no parece correcto. Revisa la unidad en Ajustes.");
       (reports[id] ||= {})[f] = { perL, at: Date.now() }; store.set("reports", reports);
       if (!favs[id]) { /* keep a snapshot so the report survives a station refresh */ }
-      toast(`Saved ${FUEL_LABEL[f]} at ${fmtL(perL)}`); drawMarkers(); openStation(id);
+      toast(`${FUEL_LABEL[f]} guardado a ${fmtL(perL)}`); drawMarkers(); openStation(id);
     }
   };
 }
@@ -347,7 +364,7 @@ function toggleFav(st) {
   if (favs[st.id]) delete favs[st.id];
   else favs[st.id] = { id: st.id, lat: st.lat, lon: st.lon, name: st.name, brandText: st.brandText, brand: st.brand, addr: st.addr, hours: st.hours, phone: st.phone, savedAt: Date.now() };
   store.set("favs", favs); drawMarkers(); renderSaved();
-  toast(favs[st.id] ? "Pinned to Saved" : "Removed from Saved");
+  toast(favs[st.id] ? "Añadida a Guardadas" : "Quitada de Guardadas");
 }
 
 // ------------------------------------------------------------------ routing
@@ -368,16 +385,16 @@ async function routeTo(st) {
       <button class="btn small tinted" data-nav="google">Google Maps</button>
       <button class="btn small tinted" data-nav="waze">Waze</button></div>`;
   const head = (big, sub) => `<div class="row"><div style="flex:1;min-width:0"><div class="big">${big}</div><div class="sub">${sub}</div></div>
-      <button class="sheet-close" data-nav="close" aria-label="Close route">✕</button></div>${buttons}`;
+      <button class="sheet-close" data-nav="close" aria-label="Cerrar ruta">✕</button></div>${buttons}`;
   card.hidden = false;
-  card.innerHTML = head("Route", `To ${esc(st.name)}…`);
+  card.innerHTML = head("Ruta", `A ${esc(st.name)}…`);
   card.onclick = e => {
     const n = e.target.closest("[data-nav]")?.dataset.nav; if (!n) return;
     if (n === "close") { card.hidden = true; routeLayer.clearLayers(); return; }
     openExternal(links[n]);
   };
   if (settings.nav !== "ask") openExternal(links[settings.nav]);
-  if (!from) { card.innerHTML = head(esc(st.name), "Set your location to preview the route, or open it in a maps app."); map.setView([st.lat, st.lon], 15); return; }
+  if (!from) { card.innerHTML = head(esc(st.name), "Marca tu ubicación para ver la ruta, o ábrela en una app de mapas."); map.setView([st.lat, st.lon], 15); return; }
   const tint = getComputedStyle(document.documentElement).getPropertyValue("--tint").trim();
   try {
     const d = await fetchJSON(`${CFG.ROUTE_URL}${from.lon},${from.lat};${st.lon},${st.lat}?overview=full&geometries=geojson`, {}, 12000);
@@ -389,7 +406,7 @@ async function routeTo(st) {
   } catch {
     const line = L.polyline([[from.lat, from.lon], [st.lat, st.lon]], { color: tint, weight: 4, dashArray: "6 8" }).addTo(routeLayer);
     map.fitBounds(line.getBounds(), { padding: [60, 60] });
-    card.innerHTML = head(fmtDist(distKm(from, st)), `Straight-line distance to ${esc(st.name)}. Open a maps app for turn-by-turn.`);
+    card.innerHTML = head(fmtDist(distKm(from, st)), `Distancia en línea recta a ${esc(st.name)}. Abre una app de mapas para la navegación paso a paso.`);
   }
 }
 
@@ -397,15 +414,15 @@ async function routeTo(st) {
 function stationCell(st, fuel, extra = "") {
   const p = stationPrice(st, fuel);
   const d = me ? fmtDist(distKm(me, st)) : "";
-  const tag = p.kind === "reported" ? '<span class="badge g">You saw</span>' : p.kind === "average" ? '<span class="badge">Avg.</span>' : "";
+  const tag = p.kind === "reported" ? '<span class="badge g">Lo viste</span>' : p.kind === "average" ? '<span class="badge">Prom.</span>' : "";
   return `<button class="cell tap" data-station="${esc(st.id)}">${brandBadge(st)}
     <div class="main"><div class="t">${esc(st.name)}${favs[st.id] ? " ★" : ""}</div><div class="s">${esc([d, st.addr].filter(Boolean).join(" · ") || st.brandText)}</div></div>
     <div class="v">${fmtL(p.perL)}${tag}<small>${FUEL_LABEL[fuel]}${extra}</small></div><span class="chev">›</span></button>`;
 }
 function openList(title, sub, list, fuel) {
   openSheet(`<div class="sheet-head"><div style="min-width:0"><h2>${esc(title)}</h2><div class="sub">${esc(sub)}</div></div>
-    <button class="sheet-close" data-act="close" aria-label="Close">✕</button></div>
-    <div class="group" style="margin-top:14px">${list.length ? list.map(s => stationCell(s, fuel)).join("") : '<div class="empty">No stations found.</div>'}</div>`);
+    <button class="sheet-close" data-act="close" aria-label="Cerrar">✕</button></div>
+    <div class="group" style="margin-top:14px">${list.length ? list.map(s => stationCell(s, fuel)).join("") : '<div class="empty">No se encontraron estaciones.</div>'}</div>`);
   $("#sheet-body").onclick = e => {
     if (e.target.closest("[data-act=close]")) return closeSheet();
     const id = e.target.closest("[data-station]")?.dataset.station;
@@ -422,7 +439,7 @@ async function cheapestNearby() {
     radius *= 2;
   }
   near.sort((a, b) => stationPrice(a, fuel).perL - stationPrice(b, fuel).perL || distKm(o, a) - distKm(o, b));
-  openList(`Cheapest ${FUEL_LABEL[fuel]} nearby`, `Within ${fmtDist(radius)} of ${me ? "you" : "the map center"}`, near.slice(0, 15), fuel);
+  openList(`${FUEL_LABEL[fuel]} más barata cerca`, `A menos de ${fmtDist(radius)} de ${me ? "ti" : "el centro del mapa"}`, near.slice(0, 15), fuel);
 }
 
 // ------------------------------------------------------------------ tabs
@@ -449,8 +466,8 @@ function staleDays() { return DATA ? Math.floor((Date.now() - new Date(latestDat
 
 function renderPrices() {
   const body = $("#prices-body");
-  if (!DATA) { body.innerHTML = '<div class="empty"><div class="big">⛽</div>No price data yet.</div>'; return; }
-  $("#prices-eyebrow").textContent = `DACO report · ${niceDate(latestDate)}`;
+  if (!DATA) { body.innerHTML = '<div class="empty"><div class="big">⛽</div>Todavía no hay precios.</div>'; return; }
+  $("#prices-eyebrow").textContent = `Informe de DACO · ${niceDate(latestDate)}`;
   const fuel = settings.fuel;
   const brands = [...brandPrice.values()].sort((a, b) => a[fuel] - b[fuel]);
   const all = [...wholesale].sort((a, b) => a[fuel] - b[fuel]);
@@ -459,34 +476,34 @@ function renderPrices() {
     const b = w.brand;
     const n = stations.filter(s => s.brand && s.brand.key === b.key).length;
     return `<button class="cell tap" data-brand="${b.key}"><div class="logo" style="background:${b.color};color:${b.ink || "#fff"}">${esc(initials(b.label))}</div>
-      <div class="main"><div class="t">${esc(b.label)}</div><div class="s">${n ? n + " station" + (n > 1 ? "s" : "") + " on the map" : "No mapped stations"}</div></div>
-      <div class="v">${fmtL(w[fuel] + settings.margin)}<small>est. pump</small></div><span class="chev">›</span></button>`;
+      <div class="main"><div class="t">${esc(b.label)}</div><div class="s">${n ? n + " en el mapa" : "Ninguna en el mapa"}</div></div>
+      <div class="v">${fmtL(w[fuel] + settings.margin)}<small>est. en bomba</small></div><span class="chev">›</span></button>`;
   };
   body.innerHTML = `
-    ${staleDays() > CFG.STALE_DAYS ? `<div class="group" style="padding:12px 16px;font-size:15px">⚠️ The newest DACO report is ${staleDays()} days old.</div>` : ""}
+    ${staleDays() > CFG.STALE_DAYS ? `<div class="group" style="padding:12px 16px;font-size:15px">⚠️ El informe más reciente de DACO tiene ${staleDays()} días.</div>` : ""}
     ${fuelSeg("seg-prices")}
-    <div class="group-h">Estimated pump price by brand</div>
+    <div class="group-h">Precio estimado en bomba por marca</div>
     <div class="group">${brands.map(brandCell).join("")}</div>
-    <div class="group-f">Wholesale price plus a $${settings.margin.toFixed(2)}/L station margin (change it in Settings). Each station sets its own price, so treat this as a guide.</div>
-    <div class="group-h">DACO wholesale prices</div>
+    <div class="group-f">Precio al por mayor más un margen de $${settings.margin.toFixed(2)}/L para la estación (cámbialo en Ajustes). Cada estación pone su propio precio, así que úsalo como guía.</div>
+    <div class="group-h">Precios al por mayor de DACO</div>
     <div class="group">${all.map(w => `<div class="cell"><div class="main"><div class="t" style="font-size:16px">${esc(w.name)}</div>
-      <div class="s">Changed ${niceDate(fuel === "diesel" ? w.diesel_date : w.date)}</div></div>
-      <div class="v">${fmtL(w[fuel])}${w[fuel] === min ? '<span class="badge g">Lowest</span>' : ""}<small>wholesale ${unitLabel()}</small></div></div>`).join("")}</div>
-    <p class="note">Source: DACO, <em>Precios Prevalecientes de Mayoristas de Gasolina</em>${dataSource ? ` (${esc(dataSource)})` : ""}. Data built ${esc((DATA.generated || "").replace("T", " "))}.</p>`;
+      <div class="s">Cambió el ${niceDate(fuel === "diesel" ? w.diesel_date : w.date)}</div></div>
+      <div class="v">${fmtL(w[fuel])}${w[fuel] === min ? '<span class="badge g">Más bajo</span>' : ""}<small>por mayor ${unitLabel()}</small></div></div>`).join("")}</div>
+    <p class="note">Fuente: DACO, <em>Precios Prevalecientes de Mayoristas de Gasolina</em>${dataSource ? ` (${esc(dataSource)})` : ""}. Datos generados el ${esc((DATA.generated || "").replace("T", " "))}.</p>`;
   bindFuelSeg("seg-prices", renderPrices);
   body.onclick = e => {
     const k = e.target.closest("[data-brand]")?.dataset.brand; if (!k) return;
     const o = origin();
     const list = stations.filter(s => s.brand && s.brand.key === k).sort((a, b) => distKm(o, a) - distKm(o, b)).slice(0, 30);
     showTab("map");
-    openList(BRANDS.find(b => b.key === k).label, `Nearest ${list.length} to ${me ? "you" : "the map center"}`, list, settings.fuel);
+    openList(BRANDS.find(b => b.key === k).label, `Las ${list.length} más cerca de ${me ? "ti" : "el centro del mapa"}`, list, settings.fuel);
   };
 }
 
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
 function renderTrends() {
   const body = $("#trends-body");
-  if (!DATA) { body.innerHTML = '<div class="empty">No price data yet.</div>'; return; }
+  if (!DATA) { body.innerHTML = '<div class="empty">Todavía no hay precios.</div>'; return; }
   const ser = dailySeries();
   const n = ser.dates.length;
   const tiles = FUELS.map(([k, label, col]) => {
@@ -496,28 +513,28 @@ function renderTrends() {
     const conv = x => settings.unit === "L" ? x : x * LPG;
     return `<div class="tile"><div class="k"><i style="background:var(${col})"></i>${label}</div>
       <div class="n">${fmtL(now + settings.margin, settings.unit === "L" ? 2 : 2)}</div>
-      <div class="d ${cls}">${cls ? (diff > 0 ? "▲ " : "▼ ") + "$" + Math.abs(conv(diff)).toFixed(3) : "No change"}</div></div>`;
+      <div class="d ${cls}">${cls ? (diff > 0 ? "▲ " : "▼ ") + "$" + Math.abs(conv(diff)).toFixed(3) : "Sin cambio"}</div></div>`;
   }).join("");
   const fuel = settings.fuel;
   const ws = [...wholesale].sort((a, b) => a[fuel] - b[fuel]);
   body.innerHTML = `
-    <div class="note" style="padding-top:6px">Island average, estimated pump price ${unitLabel()} · change since the last price move</div>
+    <div class="note" style="padding-top:6px">Promedio de la isla, precio estimado en bomba ${unitLabel()} · cambio desde el último movimiento</div>
     <div class="tiles">${tiles}</div>
-    <div class="chart-card"><h3>Average wholesale price</h3><div class="cap">All DACO wholesalers, ${unitLabel().slice(1) === "L" ? "dollars per liter" : "dollars per gallon"}</div>
+    <div class="chart-card"><h3>Precio promedio al por mayor</h3><div class="cap">Todos los mayoristas de DACO, ${unitLabel().slice(1) === "L" ? "dólares por litro" : "dólares por galón"}</div>
       <div class="legend">${FUELS.map(([k, l, c]) => `<span><i style="background:var(${c})"></i>${l}</span>`).join("")}</div>
-      <div class="chart-box"><canvas id="ch-trend" aria-label="Average wholesale price over time"></canvas></div>
-      <details class="table-view"><summary>Show as table</summary><table><tr><th>Date</th>${FUELS.map(([, l]) => `<th>${l}</th>`).join("")}</tr>
+      <div class="chart-box"><canvas id="ch-trend" aria-label="Precio promedio al por mayor en el tiempo"></canvas></div>
+      <details class="table-view"><summary>Ver como tabla</summary><table><tr><th>Fecha</th>${FUELS.map(([, l]) => `<th>${l}</th>`).join("")}</tr>
       ${ser.dates.map((d, i) => `<tr><td>${niceDate(d)}</td>${FUELS.map(([k]) => `<td>${fmtL(ser[k][i])}</td>`).join("")}</tr>`).reverse().join("")}</table></details>
     </div>
     ${fuelSeg("seg-trends")}
-    <div class="chart-card" style="margin-top:12px"><h3>${FUEL_LABEL[fuel]} by wholesaler</h3><div class="cap">${niceDate(latestDate)} report, wholesale ${unitLabel()}</div>
-      <div class="chart-box" style="height:${Math.max(220, ws.length * 26 + 40)}px"><canvas id="ch-bars" aria-label="Wholesale price by wholesaler"></canvas></div>
-      <details class="table-view"><summary>Show as table</summary><table><tr><th>Wholesaler</th><th>${FUEL_LABEL[fuel]}</th></tr>
+    <div class="chart-card" style="margin-top:12px"><h3>${FUEL_LABEL[fuel]} por mayorista</h3><div class="cap">Informe del ${niceDate(latestDate)}, al por mayor ${unitLabel()}</div>
+      <div class="chart-box" style="height:${Math.max(220, ws.length * 26 + 40)}px"><canvas id="ch-bars" aria-label="Precio al por mayor por mayorista"></canvas></div>
+      <details class="table-view"><summary>Ver como tabla</summary><table><tr><th>Mayorista</th><th>${FUEL_LABEL[fuel]}</th></tr>
       ${ws.map(w => `<tr><td>${esc(w.name)}</td><td>${fmtL(w[fuel])}</td></tr>`).join("")}</table></details>
     </div>
-    <div class="chart-card"><h3>Spread</h3><div class="cap">Cheapest vs. most expensive wholesaler today</div>
+    <div class="chart-card"><h3>Diferencia</h3><div class="cap">Mayorista más barato vs. más caro hoy</div>
       ${FUELS.map(([k, l]) => { const v = wholesale.map(w => w[k]); const lo = Math.min(...v), hi = Math.max(...v);
-        return `<div class="cell" style="padding:8px 2px"><div class="main"><div class="t" style="font-size:16px">${l}</div><div class="s">${fmtL(lo)} – ${fmtL(hi)}</div></div><div class="v">${fmtL(hi - lo)}<small>difference</small></div></div>`; }).join("")}
+        return `<div class="cell" style="padding:8px 2px"><div class="main"><div class="t" style="font-size:16px">${l}</div><div class="s">${fmtL(lo)} – ${fmtL(hi)}</div></div><div class="v">${fmtL(hi - lo)}<small>diferencia</small></div></div>`; }).join("")}
     </div>`;
   bindFuelSeg("seg-trends", renderTrends);
   drawTrendCharts(ser, ws, fuel);
@@ -532,7 +549,7 @@ function drawTrendCharts(ser, ws, fuel) {
   };
   charts.trend = new Chart($("#ch-trend"), {
     type: "line",
-    data: { labels: ser.dates.map(d => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })),
+    data: { labels: ser.dates.map(d => new Date(d + "T12:00").toLocaleDateString("es-PR", { month: "short", day: "numeric" })),
       datasets: FUELS.map(([k, l, c]) => ({ label: l, data: ser[k].map(conv), borderColor: css(c), backgroundColor: css(c),
         borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHitRadius: 12, stepped: "before", spanGaps: true })) },
     options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
@@ -557,12 +574,12 @@ function renderSaved() {
   if (o) list.sort((a, b) => distKm(o, a) - distKm(o, b));
   const repIds = Object.keys(reports).filter(id => Object.values(reports[id]).some(r => Date.now() - r.at < 7 * 864e5));
   body.innerHTML = `${fuelSeg("seg-saved")}
-    ${list.length ? `<div class="group-h">Pinned stations</div><div class="group">${list.map(s => stationCell(s, settings.fuel)).join("")}</div>`
-      : `<div class="empty"><div class="big">📍</div>No saved stations yet.<br>Tap a station on the map and press <b>Save</b>.</div>`}
-    ${repIds.length ? `<div class="group-h">Prices you reported (last 7 days)</div><div class="group">${repIds.map(id => {
+    ${list.length ? `<div class="group-h">Estaciones guardadas</div><div class="group">${list.map(s => stationCell(s, settings.fuel)).join("")}</div>`
+      : `<div class="empty"><div class="big">📍</div>Todavía no tienes estaciones guardadas.<br>Toca una estación en el mapa y presiona <b>Guardar</b>.</div>`}
+    ${repIds.length ? `<div class="group-h">Precios que reportaste (últimos 7 días)</div><div class="group">${repIds.map(id => {
       const st = stationById(id); if (!st) return "";
       return Object.entries(reports[id]).map(([f, r]) => `<button class="cell tap" data-station="${esc(id)}"><div class="main"><div class="t">${esc(st.name)}</div>
-        <div class="s">${FUEL_LABEL[f]} · ${new Date(r.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div></div>
+        <div class="s">${FUEL_LABEL[f]} · ${new Date(r.at).toLocaleString("es-PR", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div></div>
         <div class="v">${fmtL(r.perL)}</div></button>`).join("");
     }).join("")}</div>` : ""}`;
   bindFuelSeg("seg-saved", renderSaved);
@@ -576,38 +593,38 @@ function renderSettings() {
   const body = $("#settings-body");
   const seg = (name, opts) => `<div class="seg plain" data-set="${name}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(settings[name]) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   body.innerHTML = `
-    <div class="group-h">Display</div>
+    <div class="group-h">Pantalla</div>
     <div class="group">
-      <div class="cell"><div class="main">Price unit</div><div style="width:190px">${seg("unit", [["L", "$ / liter"], ["gal", "$ / gallon"]])}</div></div>
-      <div class="cell"><div class="main">Distance</div><div style="width:190px">${seg("dist", [["km", "km"], ["mi", "miles"]])}</div></div>
+      <div class="cell"><div class="main">Unidad de precio</div><div style="width:190px">${seg("unit", [["L", "$ / litro"], ["gal", "$ / galón"]])}</div></div>
+      <div class="cell"><div class="main">Distancia</div><div style="width:190px">${seg("dist", [["km", "km"], ["mi", "millas"]])}</div></div>
     </div>
-    <div class="group-h">Directions</div>
-    <div class="group"><div class="cell" style="flex-wrap:wrap"><div class="main">Open routes in</div>
-      <div style="width:100%">${seg("nav", [["ask", "Ask"], ["apple", "Apple"], ["google", "Google"], ["waze", "Waze"]])}</div></div></div>
-    <div class="group-h">Pump price estimate</div>
-    <div class="group"><div class="cell"><div class="main"><div class="t">Station margin</div><div class="s">Added to DACO wholesale prices</div></div>
+    <div class="group-h">Cómo llegar</div>
+    <div class="group"><div class="cell" style="flex-wrap:wrap"><div class="main">Abrir rutas en</div>
+      <div style="width:100%">${seg("nav", [["ask", "Preguntar"], ["apple", "Apple"], ["google", "Google"], ["waze", "Waze"]])}</div></div></div>
+    <div class="group-h">Estimado del precio en bomba</div>
+    <div class="group"><div class="cell"><div class="main"><div class="t">Margen</div><div class="s">Se suma al precio de DACO</div></div>
       <div class="field" style="width:130px"><input id="set-margin" type="number" step="0.01" min="0" max="1" value="${settings.margin.toFixed(2)}"></div><span class="s">$/L</span></div></div>
-    <div class="group-f">A guess, not a DACO figure. If prices at the pumps you use look different, adjust it here or report the price you saw on a station.</div>
-    <div class="group-h">Data</div>
+    <div class="group-f">Es un estimado, no una cifra de DACO. Si los precios en las bombas que usas son distintos, ajústalo aquí o reporta el precio que viste en una estación.</div>
+    <div class="group-h">Datos</div>
     <div class="group">
-      <div class="cell"><div class="main"><div class="t">Prices</div><div class="s">${DATA ? "DACO report of " + niceDate(latestDate) + (dataSource.startsWith("data/") || dataSource === "saved copy" ? " (copy bundled with the app)" : "") : "Not loaded"}</div></div></div>
-      <div class="cell"><div class="main"><div class="t">Stations</div><div class="s">${stations.length} from OpenStreetMap</div></div><button class="btn small tinted" data-act="reload">Refresh</button></div>
-      <div class="cell"><div class="main"><div class="t">Saved stations & your prices</div><div class="s">${Object.keys(favs).length} saved · ${Object.keys(reports).length} with reports</div></div><button class="btn small gray" data-act="clear">Clear</button></div>
+      <div class="cell"><div class="main"><div class="t">Precios</div><div class="s">${DATA ? "Informe de DACO del " + niceDate(latestDate) + (dataSource.startsWith("data/") || dataSource === "copia guardada" ? " (copia incluida en la app)" : "") : "Sin cargar"}</div></div></div>
+      <div class="cell"><div class="main"><div class="t">Estaciones</div><div class="s">${stations.length} de OpenStreetMap</div></div><button class="btn small tinted" data-act="reload">Actualizar</button></div>
+      <div class="cell"><div class="main"><div class="t">Tus datos</div><div class="s">${Object.keys(favs).length} guardadas · ${Object.keys(reports).length} con reportes</div></div><button class="btn small gray" data-act="clear">Borrar</button></div>
     </div>
-    <p class="note">Gas prices: DACO (Departamento de Asuntos del Consumidor) wholesale reports. Station locations: © OpenStreetMap contributors. Routes: OSRM. Maps: © CARTO.
-      Estimates are not the price at the pump; always check the sign.</p>`;
+    <p class="note">Precios: informes de precios al por mayor de DACO (Departamento de Asuntos del Consumidor). Estaciones: © colaboradores de OpenStreetMap. Rutas: OSRM. Mapas: © OpenStreetMap.
+      Los estimados no son el precio en la bomba; verifica siempre el letrero.</p>`;
   $$("[data-set]", body).forEach(s => s.onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     settings[s.dataset.set] = b.dataset.v; saveSettings(); renderSettings(); drawMarkers();
   });
   $("#set-margin").onchange = e => {
     const v = parseFloat(e.target.value);
-    if (v >= 0 && v <= 1) { settings.margin = v; saveSettings(); drawMarkers(); toast("Margin updated"); }
+    if (v >= 0 && v <= 1) { settings.margin = v; saveSettings(); drawMarkers(); toast("Margen actualizado"); }
   };
   body.onclick = async e => {
     const a = e.target.closest("[data-act]")?.dataset.act;
-    if (a === "reload") { toast("Refreshing stations…"); const src = await loadStations(true); drawMarkers(); renderSettings(); toast(src === "live" ? `${stations.length} stations loaded` : "Couldn't reach OpenStreetMap. Try again later."); }
-    if (a === "clear") { if (confirm("Remove your saved stations and reported prices from this device?")) { favs = {}; reports = {}; store.set("favs", favs); store.set("reports", reports); drawMarkers(); renderSettings(); } }
+    if (a === "reload") { toast("Actualizando estaciones…"); const src = await loadStations(true); drawMarkers(); renderSettings(); toast(src === "live" ? `${stations.length} estaciones cargadas` : "No se pudo conectar con OpenStreetMap. Intenta más tarde."); }
+    if (a === "clear") { if (confirm("¿Borrar de este dispositivo tus estaciones guardadas y los precios que reportaste?")) { favs = {}; reports = {}; store.set("favs", favs); store.set("reports", reports); drawMarkers(); renderSettings(); } }
   };
 }
 
@@ -618,7 +635,7 @@ function banner(msg) { const b = $("#map-banner"); b.hidden = !msg; b.innerHTML 
 
 async function refreshAll() {
   await loadPrices();
-  if (!DATA) { banner("Couldn't load prices. Check your connection."); return; }
+  if (!DATA) { banner("No se pudieron cargar los precios. Revisa tu conexión."); return; }
   drawMarkers();
   if (!$("#view-prices").hidden) renderPrices();
   if (!$("#view-trends").hidden) renderTrends();
@@ -646,12 +663,12 @@ async function init() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
 
   initMap();
-  banner("Loading prices and stations…");
+  banner("Cargando precios y estaciones…");
   const [, src] = await Promise.all([loadPrices(), loadStations(false)]);
-  if (!DATA) { banner("Couldn't load prices. Check your connection."); return; }
+  if (!DATA) { banner("No se pudieron cargar los precios. Revisa tu conexión."); return; }
   const msgs = [];
-  if (staleDays() > CFG.STALE_DAYS) msgs.push(`⚠️ Newest DACO report is ${staleDays()} days old (${niceDate(latestDate)}).`);
-  if (src === "none") msgs.push("Loading gas stations from OpenStreetMap… this can take up to a minute the first time.");
+  if (staleDays() > CFG.STALE_DAYS) msgs.push(`⚠️ El informe más reciente de DACO tiene ${staleDays()} días (${niceDate(latestDate)}).`);
+  if (src === "none") msgs.push("Cargando las gasolineras de OpenStreetMap… la primera vez puede tardar hasta un minuto.");
   banner(msgs.join("<br>"));
   drawMarkers();
   if (!me) locate(true);
