@@ -1,0 +1,6 @@
+{
+  "appId": "pr.gasolina.app",
+  "appName": "Gasolina PR",
+  "webDir": "www",
+  "ios": { "contentInset": "never", "backgroundColor": "#f2f2f7" }
+}

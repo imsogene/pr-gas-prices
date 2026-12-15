@@ -1,0 +1,61 @@
+{
+  "name": "gasolina-pr",
+  "productName": "Gasolina PR",
+  "version": "1.0.0",
+  "description": "Live map of gas prices across Puerto Rico",
+  "main": "main.js",
+  "author": "Gasolina PR",
+  "license": "UNLICENSED",
+  "scripts": {
+    "copy-web": "node -e \"require('fs').cpSync('../web','app',{recursive:true})\"",
+    "start": "npm run copy-web && electron .",
+    "dist:win": "npm run copy-web && electron-builder --win",
+    "dist:mac": "npm run copy-web && electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "pr.gasolina.app",
+    "productName": "Gasolina PR",
+    "files": [
+      "main.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "app/icons/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "app/icons/icon-1024.png",
+      "category": "public.app-category.navigation"
+    }
+  }
+}

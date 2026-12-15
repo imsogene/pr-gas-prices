@@ -50,11 +50,14 @@ jobs:
             git push
           fi
 
-      - name: Prepare site
+      - name: Prepare site (map app at /, old dashboard at /dashboard/)
         run: |
-          mkdir -p _site
-          cp gas_prices.html _site/index.html
+          mkdir -p _site/dashboard
+          cp -r app/web/. _site/
           cp gas_data.json _site/gas_data.json
+          cp gas_data.json _site/data/gas_data.json
+          python app/tools/make_data_js.py gas_data.json _site/data/gas_data.js
+          cp gas_prices.html _site/dashboard/index.html
 
       - uses: actions/upload-pages-artifact@v3
         with:
