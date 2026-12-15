@@ -19,6 +19,9 @@ const store = {
 };
 const settings = Object.assign({ unit: "L", margin: CFG.DEFAULT_MARGIN_PER_LITER, nav: "ask", fuel: "regular", dist: "km" }, store.get("settings", {}));
 const saveSettings = () => store.set("settings", settings);
+// The first version guessed a 22 cent/L margin, far above what pumps really add. Move anyone
+// still on that old default to the new one; a margin someone typed in themselves is kept.
+if (!settings.marginV2) { if (Math.abs(settings.margin - 0.22) < 1e-9) settings.margin = CFG.DEFAULT_MARGIN_PER_LITER; settings.marginV2 = true; saveSettings(); }
 let favs = store.get("favs", {});          // id -> station snapshot
 let reports = store.get("reports", {});    // id -> {fuel: {perL, at}}
 

@@ -23,7 +23,7 @@ Puerto Rico has no public feed of each station's pump price. The app uses DACO's
 **wholesale** prices (the same reports the original dashboard reads) and matches each station's
 brand to its wholesaler (Puma, Shell, Texaco, Mobil, Total, Gulf, Sunoco, Phillips 66 …).
 **Estimated pump price = wholesale price + station margin.** The margin is a setting, default
-$0.22 per liter, which is a guess. Stations whose brand DACO doesn't list show the island
+$0.04 per liter, based on DACO's Dec 2026 pump ranges (pumps sold regular 3-8 cents above wholesale). Stations whose brand DACO doesn't list show the island
 average with a "~" in front. Prices users type in override the estimate on their own device.
 
 ## Run / install
