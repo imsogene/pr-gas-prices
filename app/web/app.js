@@ -243,8 +243,7 @@ function initMap() {
   setTiles(); dark.addEventListener?.("change", setTiles);
   markerLayer = L.layerGroup().addTo(map);
   routeLayer = L.layerGroup().addTo(map);
-  let lastDetail = null;
-  map.on("zoomend", () => { const d = map.getZoom() >= 12; if (d !== lastDetail) { lastDetail = d; drawMarkers(); } });
+  map.on("zoomend", drawMarkers);
   map.on("contextmenu", e => { me = { lat: e.latlng.lat, lon: e.latlng.lng, at: Date.now(), manual: true }; store.set("me", me); drawMe(); toast("Your location is set here."); });
   drawMe();
 }
@@ -258,18 +257,36 @@ function priceClasses(fuel) {
     return t < 0.34 ? "cheap" : t > 0.66 ? "dear" : "mid";
   };
 }
+/** Pin text: always dollars per liter, the way Puerto Rico pumps post prices. */
+const pinPrice = p => `${p.kind === "average" ? "~" : ""}$${p.perL.toFixed(3)}<small>/L</small>${p.kind === "reported" ? "<small>✓</small>" : ""}`;
 function drawMarkers() {
   if (!map || !DATA) return;
   markerLayer.clearLayers(); markers.clear();
-  const fuel = settings.fuel, detail = map.getZoom() >= 12, cls = priceClasses(fuel);
+  const fuel = settings.fuel, zoom = map.getZoom(), cls = priceClasses(fuel);
   const q = norm($("#search").value);
-  for (const st of stations) {
-    if (q && !norm(st.name + " " + st.brandText + " " + st.addr).includes(q)) continue;
-    const p = stationPrice(st, fuel);
-    const c = ["pin", cls(p), favs[st.id] ? "fav" : "", selected === st.id ? "sel" : "", detail ? "" : "dot-pin"].join(" ");
-    const label = detail ? `${p.kind === "average" ? "~" : ""}${fmtL(p.perL, 2)}${p.kind === "reported" ? "<small>✓</small>" : ""}` : "";
-    const icon = L.divIcon({ className: "", html: `<div class="${c}"><b>${label}</b>${detail ? "<i></i>" : ""}</div>`, iconSize: [0, 0] });
-    const m = L.marker([st.lat, st.lon], { icon, zIndexOffset: favs[st.id] ? 500 : (p.kind === "average" ? -100 : 0), title: st.name, keyboard: true })
+  const list = stations.filter(st => !q || norm(st.name + " " + st.brandText + " " + st.addr).includes(q))
+    .map(st => ({ st, p: stationPrice(st, fuel) }));
+  // Every pin shows its price when zoomed in. Zoomed out, labels would pile up, so the map is
+  // labels go to saved stations first, then the cheapest, wherever they don't overlap;
+  // the rest show as small dots until you zoom in.
+  const labelled = new Set();
+  if (zoom >= 15) list.forEach(x => labelled.add(x.st.id));
+  else {
+    const W = 86, H = 30, placed = [];
+    const ranked = list.map(x => ({ x, pt: map.project([x.st.lat, x.st.lon], zoom),
+      rank: (favs[x.st.id] ? -10 : 0) + (x.p.kind === "average" ? 5 : 0) + x.p.perL })).sort((a, b) => a.rank - b.rank);
+    for (const r of ranked) {
+      const box = [r.pt.x - W / 2, r.pt.y - H - 6, r.pt.x + W / 2, r.pt.y];   // label sits above its point
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      placed.push(box); labelled.add(r.x.st.id);
+    }
+  }
+  for (const { st, p } of list) {
+    const lab = labelled.has(st.id);
+    const c = ["pin", cls(p), favs[st.id] ? "fav" : "", selected === st.id ? "sel" : "", lab ? "" : "dot-pin"].join(" ");
+    const icon = L.divIcon({ className: "", html: `<div class="${c}"><b>${lab ? pinPrice(p) : ""}</b>${lab ? "<i></i>" : ""}</div>`, iconSize: [0, 0] });
+    const z = (lab ? 1000 : 0) + (favs[st.id] ? 500 : 0) + (p.kind === "average" ? -100 : 0);
+    const m = L.marker([st.lat, st.lon], { icon, zIndexOffset: z, title: st.name, keyboard: true })
       .on("click", () => openStation(st.id));
     m.addTo(markerLayer); markers.set(st.id, m);
   }
