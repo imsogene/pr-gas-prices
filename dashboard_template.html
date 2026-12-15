@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puerto Rico Gas Prices</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#fff; --ink:#1d2433; --muted:#6b7280; --line:#e5e1d8;
+    --reg:#1f7a5a; --prem:#c2410c; --dsl:#334e9e; --accent:#0e6f8f;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12151c; --card:#1b2029; --ink:#e8eaf0; --muted:#9aa3b2; --line:#2a313d;
+           --reg:#4cc99a; --prem:#f08a52; --dsl:#8ea6ff; --accent:#4fb6d6; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:1050px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:22px}
+  h1{margin:0;font-size:28px;letter-spacing:-.02em}
+  .sub{color:var(--muted);margin-top:4px}
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  select,.seg button{font:inherit;padding:7px 10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px}
+  .seg{display:inline-flex}
+  .seg button{border-radius:0;cursor:pointer}
+  .seg button:first-child{border-radius:8px 0 0 8px}
+  .seg button:last-child{border-radius:0 8px 8px 0;border-left:none}
+  .seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card .lbl{font-size:13px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  .card .big{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .card .who{color:var(--muted);font-size:14px}
+  .card .avg{color:var(--muted);font-size:13px;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+  .reg{color:var(--reg)} .prem{color:var(--prem)} .dsl{color:var(--dsl)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+  .panel h2{font-size:16px;margin:0 0 12px}
+  .chartbox{position:relative;height:300px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:13px;color:var(--muted);font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
+  th.sorted::after{content:" ▾"} th.sorted.asc::after{content:" ▴"}
+  td.min{font-weight:700;background:color-mix(in srgb,var(--reg) 12%,transparent)}
+  td .d{display:block;color:var(--muted);font-size:12px}
+  .note{color:var(--muted);font-size:13px}
+  .empty{padding:40px;text-align:center;color:var(--muted)}
+  .stale{background:color-mix(in srgb,var(--prem) 14%,var(--card));border:1px solid var(--prem);border-radius:10px;padding:10px 14px;margin-bottom:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>⛽ Puerto Rico Gas Prices</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="controls">
+      <label>Report <select id="report"></select></label>
+      <div class="seg" id="unit">
+        <button data-u="L" class="on">$/liter</button><button data-u="gal">$/gallon</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="app"></div>
+
+  <p class="note">
+    Source: DACO, <em>Precios Prevalecientes de Mayoristas de Gasolina</em>. These are the prices
+    each <strong>wholesaler</strong> (mayorista) reported. What you pay at the pump is higher because of
+    the station's margin. Each wholesaler's price shown is its most recent change listed in the
+    selected report. Wholesaler names are read automatically from the PDF and may occasionally be
+    split or merged wrongly.
+  </p>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const LPG = 3.785411784;
+const FUELS = [["regular","Regular","reg"],["premium","Premium","prem"],["diesel","Diesel","dsl"]];
+let unit = "L", sortKey = "regular", sortAsc = true, chart;
+
+const fmt = c => {                       // c = cents per gallon
+  const v = unit === "L" ? c / LPG / 100 : c / 100;
+  return "$" + v.toFixed(unit === "L" ? 3 : 2);
+};
+const niceDate = iso => new Date(iso + "T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+const latestRows = sups => sups.map(s => ({name:s.name, ...s.rows[s.rows.length-1]}));
+const avg = a => a.reduce((x,y)=>x+y,0) / a.length;
+
+function render(){
+  const app = document.getElementById("app");
+  const dates = DATA && DATA.reports ? Object.keys(DATA.reports).sort() : [];
+  if(!dates.length){
+    app.innerHTML = '<div class="panel empty">No DACO reports could be downloaded yet. The page refreshes itself twice a day.</div>';
+    return;
+  }
+  const sel = document.getElementById("report");
+  const chosen = sel.value || dates[dates.length-1];
+  const rows = latestRows(DATA.reports[chosen]);
+  document.getElementById("sub").textContent =
+    `${rows.length} wholesalers · DACO report of ${niceDate(chosen)} · updated ${DATA.generated.replace("T"," ")} PR time`;
+
+  // Warn when the newest DACO report is old (DACO skips weekends/holidays, so allow a few days)
+  const newest = dates[dates.length-1];
+  const ageDays = Math.floor((Date.now() - new Date(newest + "T12:00-04:00")) / 864e5);
+  let cards = ageDays > 4
+    ? `<div class="stale">Heads up: the newest DACO report found is from ${niceDate(newest)} (${ageDays} days ago). Prices may have changed since.</div>`
+    : "";
+  // Cards: cheapest + average per fuel
+  cards += '<div class="cards">';
+  for(const [k,label,cls] of FUELS){
+    const best = rows.reduce((a,b)=> b[k] < a[k] ? b : a);
+    const ties = rows.filter(r => r[k] === best[k]).map(r=>r.name);
+    cards += `<div class="card"><div class="lbl ${cls}">Cheapest ${label}</div>
+      <div class="big">${fmt(best[k])}</div>
+      <div class="who">${ties.join(", ")}</div>
+      <div class="avg">Average ${fmt(avg(rows.map(r=>r[k])))} · Highest ${fmt(Math.max(...rows.map(r=>r[k])))}</div></div>`;
+  }
+  cards += "</div>";
+
+  // Table
+  const mins = Object.fromEntries(FUELS.map(([k]) => [k, Math.min(...rows.map(r=>r[k]))]));
+  const sorted = [...rows].sort((a,b)=>{
+    const x = a[sortKey], y = b[sortKey];
+    const c = typeof x === "string" ? x.localeCompare(y) : x - y;
+    return sortAsc ? c : -c;
+  });
+  const th = (k,l) => `<th data-k="${k}" class="${sortKey===k?"sorted"+(sortAsc?" asc":""):""}">${l}</th>`;
+  let table = `<div class="panel"><h2>All wholesalers, ${niceDate(chosen)}</h2><div style="overflow-x:auto"><table>
+    <thead><tr>${th("name","Wholesaler")}${th("regular","Regular")}${th("premium","Premium")}${th("diesel","Diesel")}</tr></thead><tbody>`;
+  for(const r of sorted){
+    table += `<tr><td>${r.name.replace(/</g,"&lt;")}</td>` + FUELS.map(([k]) =>
+      `<td class="${r[k]===mins[k]?"min":""}">${fmt(r[k])}<span class="d">${niceDate(k==="diesel"?r.diesel_date:r.date)}</span></td>`).join("") + "</tr>";
+  }
+  table += "</tbody></table></div></div>";
+
+  const chartPanel = dates.length > 1
+    ? '<div class="panel"><h2>Average wholesaler price over time</h2><div class="chartbox"><canvas id="chart"></canvas></div></div>'
+    : "";
+
+  app.innerHTML = cards + chartPanel + table;
+  app.querySelectorAll("th").forEach(h => h.onclick = () => {
+    const k = h.dataset.k;
+    if(sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = true; }
+    render();
+  });
+  if(dates.length > 1) drawChart(dates);
+}
+
+function drawChart(dates){
+  if(typeof Chart === "undefined") { document.querySelector(".chartbox").innerHTML = '<p class="note">Chart needs an internet connection to load.</p>'; return; }
+  const css = getComputedStyle(document.documentElement);
+  const color = v => css.getPropertyValue(v).trim();
+  const conv = c => unit === "L" ? c / LPG / 100 : c / 100;
+  const series = FUELS.map(([k,label,cls]) => ({
+    label, borderColor: color("--"+cls), backgroundColor: color("--"+cls),
+    data: dates.map(d => +conv(avg(latestRows(DATA.reports[d]).map(r=>r[k]))).toFixed(3)),
+    tension:.25, pointRadius:3, borderWidth:2
+  }));
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById("chart"), {
+    type:"line",
+    data:{ labels: dates.map(niceDate), datasets: series },
+    options:{ maintainAspectRatio:false, interaction:{mode:"index",intersect:false},
+      plugins:{ legend:{labels:{color:color("--ink")}},
+        tooltip:{callbacks:{label:c=>`${c.dataset.label}: $${c.parsed.y.toFixed(unit==="L"?3:2)}`}} },
+      scales:{ x:{ticks:{color:color("--muted")},grid:{color:color("--line")}},
+               y:{ticks:{color:color("--muted"),callback:v=>"$"+(+v).toFixed(2)},grid:{color:color("--line")},
+                  title:{display:true,text: unit==="L"?"USD per liter":"USD per gallon",color:color("--muted")}} } }
+  });
+}
+
+(function init(){
+  const sel = document.getElementById("report");
+  const dates = DATA && DATA.reports ? Object.keys(DATA.reports).sort().reverse() : [];
+  sel.innerHTML = dates.map(d => `<option value="${d}">${niceDate(d)}</option>`).join("");
+  sel.onchange = render;
+  document.querySelectorAll("#unit button").forEach(b => b.onclick = () => {
+    unit = b.dataset.u;
+    document.querySelectorAll("#unit button").forEach(x => x.classList.toggle("on", x === b));
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
