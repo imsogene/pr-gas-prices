@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gasolina PR">
+<title>Gasolina PR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- MAP -->
+  <section class="view" id="view-map" data-view="map">
+    <div id="map"></div>
+    <div class="map-top">
+      <div class="glass search">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M10.5 4a6.5 6.5 0 1 0 4.03 11.6l4.43 4.43 1.06-1.06-4.43-4.43A6.5 6.5 0 0 0 10.5 4Zm0 1.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>
+        <input id="search" type="search" placeholder="Search stations, brands, towns" autocomplete="off">
+      </div>
+      <div class="glass seg fuel-seg" role="tablist" aria-label="Fuel">
+        <button data-fuel="regular" class="on">Regular</button>
+        <button data-fuel="premium">Premium</button>
+        <button data-fuel="diesel">Diesel</button>
+      </div>
+      <div id="map-banner" class="glass banner" hidden></div>
+    </div>
+    <div class="map-fabs">
+      <button class="glass fab" id="btn-locate" title="My location" aria-label="My location">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M21 3 3 10.5l7.2 2.3L12.5 20 21 3Z"/></svg>
+      </button>
+      <button class="glass fab" id="btn-cheapest" title="Cheapest near me" aria-label="Cheapest near me">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 2a1 1 0 0 1 1 1v1.1c2 .3 3.6 1.6 3.9 3.5h-2.1c-.3-1-1.3-1.7-2.8-1.7-1.7 0-2.7.8-2.7 1.9 0 1 .8 1.5 3 2 3 .7 4.9 1.7 4.9 4.2 0 2-1.6 3.4-4.2 3.8V21h-2v-1.2c-2.4-.3-4-1.8-4.2-3.9h2.1c.2 1.2 1.4 2 3.1 2 1.8 0 3-.8 3-2 0-1-.7-1.6-3-2.1-2.8-.6-4.8-1.6-4.8-4 0-1.9 1.5-3.3 3.8-3.7V3a1 1 0 0 1 1-1Z"/></svg>
+      </button>
+    </div>
+    <div id="route-card" class="glass route-card" hidden></div>
+  </section>
+
+  <!-- PRICES -->
+  <section class="view scroll" id="view-prices" data-view="prices" hidden>
+    <header class="large-title"><div class="eyebrow" id="prices-eyebrow"></div><h1>Prices</h1></header>
+    <div id="prices-body"></div>
+  </section>
+
+  <!-- TRENDS -->
+  <section class="view scroll" id="view-trends" data-view="trends" hidden>
+    <header class="large-title"><div class="eyebrow">Puerto Rico · DACO reports</div><h1>Trends</h1></header>
+    <div id="trends-body"></div>
+  </section>
+
+  <!-- SAVED -->
+  <section class="view scroll" id="view-saved" data-view="saved" hidden>
+    <header class="large-title"><div class="eyebrow">Your pinned stations</div><h1>Saved</h1></header>
+    <div id="saved-body"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view scroll" id="view-settings" data-view="settings" hidden>
+    <header class="large-title"><div class="eyebrow">Gasolina PR</div><h1>Settings</h1></header>
+    <div id="settings-body"></div>
+  </section>
+
+  <!-- Station sheet -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true">
+    <div class="grabber"></div>
+    <div id="sheet-body"></div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <nav class="tabbar glass" aria-label="Sections">
+    <button data-tab="map" class="on"><svg viewBox="0 0 24 24"><path d="M9 3 3 5.5v15.6l6-2.5 6 2.5 6-2.5V3l-6 2.5L9 3Zm1 2.1 4 1.7v12.1l-4-1.7V5.1ZM5 6.9l3-1.3v12l-3 1.3V6.9Zm11 0 3-1.3v12l-3 1.3v-12Z"/></svg><span>Map</span></button>
+    <button data-tab="prices"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg><span>Prices</span></button>
+    <button data-tab="trends"><svg viewBox="0 0 24 24"><path d="M3 19h18v2H3v-2Zm2-3.6 4.6-5.2 3.6 3 5.4-6.4 1.5 1.3-6.7 8-3.6-3-3.3 3.7L5 15.4Z"/></svg><span>Trends</span></button>
+    <button data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span>Saved</span></button>
+    <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg><span>Settings</span></button>
+  </nav>
+</div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script src="config.js"></script>
+<script src="data/gas_data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

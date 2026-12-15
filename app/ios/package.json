@@ -1,0 +1,15 @@
+{
+  "name": "gasolina-pr-ios",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "node -e \"require('fs').cpSync('../web','www',{recursive:true})\" && npx cap sync ios",
+    "open": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/ios": "^6.1.2",
+    "@capacitor/geolocation": "^6.0.1"
+  },
+  "devDependencies": { "@capacitor/cli": "^6.1.2" }
+}
