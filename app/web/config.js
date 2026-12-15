@@ -29,8 +29,9 @@ window.GASPR_CONFIG = {
   TILES_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 
   // Default station margin added to DACO wholesale prices to estimate the pump price, in $ per liter.
-  // DACO wholesale regular was about $0.86/L in Dec 2026 while pumps showed about $1.05-1.15/L.
-  DEFAULT_MARGIN_PER_LITER: 0.22,
+  // On Dec 9 2026 DACO's pump range for regular was 90.7-96.7 cents/L while the cheapest wholesale
+  // price was 87.68 cents/L (metro.pr), so stations add roughly 3-8 cents per liter.
+  DEFAULT_MARGIN_PER_LITER: 0.04,
 
   // Data older than this many days shows a warning banner.
   STALE_DAYS: 4
