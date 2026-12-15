@@ -6,6 +6,7 @@ window.GASPR_CONFIG = {
   // "https://<your-github-name>.github.io/gas-prices-pr/gas_data.json"
   DATA_URLS: [
     "gas_data.json",          // same folder (when this app is hosted next to the data)
+    "https://imsogene.github.io/pr-gas-prices/gas_data.json",  // live site (for the desktop/iPhone builds)
     "data/gas_data.json"      // copy bundled with the app (snapshot)
   ],
 
