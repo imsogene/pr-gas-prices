@@ -173,23 +173,35 @@ function osmToStation(e) {
     hours: t.opening_hours || "", phone: t.phone || t["contact:phone"] || ""
   };
 }
-async function loadStations(force) {
-  const cached = store.get("stations", null);
-  if (!force && cached && Date.now() - cached.at < 7 * 864e5 && cached.list.length) { stations = cached.list; return "cache"; }
+async function fetchOverpass() {
   const [s, w, n, e] = [PR_BOUNDS[0][0], PR_BOUNDS[0][1], PR_BOUNDS[1][0], PR_BOUNDS[1][1]];
-  const q = `[out:json][timeout:60];(node["amenity"="fuel"](${s},${w},${n},${e});way["amenity"="fuel"](${s},${w},${n},${e}););out center tags;`;
+  const q = `[out:json][timeout:90];(node["amenity"="fuel"](${s},${w},${n},${e});way["amenity"="fuel"](${s},${w},${n},${e}););out center tags;`;
   for (const url of CFG.OVERPASS_URLS) {
     try {
       const d = await fetchJSON(url, { method: "POST", body: "data=" + encodeURIComponent(q),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 60000);
+        headers: { "Content-Type": "application/x-www-form-urlencoded" } }, 100000);
       const list = (d.elements || []).map(osmToStation).filter(Boolean);
-      if (list.length) { stations = list; store.set("stations", { at: Date.now(), list }); return "live"; }
+      if (list.length > 20) { store.set("stations", { at: Date.now(), list }); return list; }
     } catch {}
   }
-  if (cached && cached.list.length) { stations = cached.list; return "old-cache"; }
-  try { const d = await fetchJSON(CFG.STATIONS_FALLBACK); stations = (d.elements ? d.elements.map(osmToStation) : d).filter(Boolean); return "bundled"; } catch {}
-  stations = Object.values(favs);
-  return "none";
+  return null;
+}
+/** Shows stations right away (saved copy, or the list bundled with the app), then refreshes from
+    OpenStreetMap in the background when the saved copy is over a week old (Overpass can take ~45 s). */
+async function loadStations(force) {
+  const cached = store.get("stations", null);
+  if (force) { const list = await fetchOverpass(); if (list) { stations = list; return "live"; } return "failed"; }
+  if (cached && cached.list.length) stations = cached.list;
+  else {
+    try {
+      const d = window.GASPR_BUNDLED_STATIONS || await fetchJSON(CFG.STATIONS_FALLBACK);
+      stations = (d.elements ? d.elements.map(osmToStation) : d).filter(Boolean);
+    } catch { stations = Object.values(favs); }
+  }
+  if (!cached || Date.now() - cached.at > 7 * 864e5) {
+    fetchOverpass().then(list => { if (list) { stations = list; drawMarkers(); banner(""); } });
+  }
+  return stations.length ? "ok" : "none";
 }
 
 // ------------------------------------------------------------------ geo
@@ -225,7 +237,8 @@ function initMap() {
   let tiles;
   const setTiles = () => {
     if (tiles) map.removeLayer(tiles);
-    tiles = L.tileLayer(dark.matches ? CFG.TILES_DARK : CFG.TILES_LIGHT, { attribution: CFG.TILES_ATTRIBUTION, subdomains: "abcd", maxZoom: 19, detectRetina: true }).addTo(map);
+    tiles = L.tileLayer(dark.matches ? CFG.TILES_DARK : CFG.TILES_LIGHT, { attribution: CFG.TILES_ATTRIBUTION, maxZoom: 19,
+      className: dark.matches && CFG.TILES_DARK_FILTER ? "tiles-dark" : "" }).addTo(map);
   };
   setTiles(); dark.addEventListener?.("change", setTiles);
   markerLayer = L.layerGroup().addTo(map);
@@ -414,6 +427,7 @@ async function cheapestNearby() {
 
 // ------------------------------------------------------------------ tabs
 function showTab(t) {
+  $(".tabbar").classList.remove("mini");
   $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   $$(".view").forEach(v => v.hidden = v.dataset.view !== t);
   if (t === "map" && map) setTimeout(() => map.invalidateSize(), 0);
@@ -612,6 +626,9 @@ async function refreshAll() {
 
 async function init() {
   $$(".tabbar button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  // Like iOS: the floating tab bar shrinks while scrolling down and comes back when scrolling up.
+  $$(".view.scroll").forEach(v => { let y = 0; v.addEventListener("scroll", () => {
+    const ny = v.scrollTop; if (Math.abs(ny - y) > 6) { $(".tabbar").classList.toggle("mini", ny > y && ny > 40); y = ny; } }, { passive: true }); });
   $$(".fuel-seg button").forEach(b => b.onclick = () => setFuel(b.dataset.fuel));
   $$(".fuel-seg button").forEach(b => b.classList.toggle("on", b.dataset.fuel === settings.fuel));
   $("#sheet-backdrop").onclick = closeSheet;
@@ -634,7 +651,7 @@ async function init() {
   if (!DATA) { banner("Couldn't load prices. Check your connection."); return; }
   const msgs = [];
   if (staleDays() > CFG.STALE_DAYS) msgs.push(`⚠️ Newest DACO report is ${staleDays()} days old (${niceDate(latestDate)}).`);
-  if (src === "none") msgs.push("Couldn't load gas stations from OpenStreetMap. Check your connection and refresh in Settings.");
+  if (src === "none") msgs.push("Loading gas stations from OpenStreetMap… this can take up to a minute the first time.");
   banner(msgs.join("<br>"));
   drawMarkers();
   if (!me) locate(true);

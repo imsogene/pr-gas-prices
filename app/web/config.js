@@ -21,10 +21,12 @@ window.GASPR_CONFIG = {
   // Apple Maps, Google Maps or Waze.
   ROUTE_URL: "https://router.project-osrm.org/route/v1/driving/",
 
-  // Map tiles (CARTO basemaps, built on OpenStreetMap data).
-  TILES_LIGHT: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-  TILES_DARK: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  TILES_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  // Map tiles: OpenStreetMap's standard tiles (no API key). Dark mode uses the same tiles with
+  // a color filter. For heavy traffic, switch to a keyed provider (MapTiler, Stadia, Mapbox).
+  TILES_LIGHT: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  TILES_DARK: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  TILES_DARK_FILTER: true,
+  TILES_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 
   // Default station margin added to DACO wholesale prices to estimate the pump price, in $ per liter.
   // DACO wholesale regular was about $0.86/L in Dec 2026 while pumps showed about $1.05-1.15/L.
