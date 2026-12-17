@@ -14639,7 +14639,373 @@
      }
     ]
    }
+  ],
+  "2026-12-17": [
+   {
+    "name": "Total Petroleum",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 333.87,
+      "premium": 398.23,
+      "diesel": 420.94,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 330.09,
+      "premium": 394.44,
+      "diesel": 419.05,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 335.77,
+      "premium": 400.12,
+      "diesel": 426.62,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "T - Express",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 322.52,
+      "premium": 383.08,
+      "diesel": 409.58,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 318.73,
+      "premium": 379.3,
+      "diesel": 407.69,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 324.41,
+      "premium": 384.98,
+      "diesel": 415.26,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "SOL PUERTO RICO / Mobil",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 328.18,
+      "premium": 393.66,
+      "diesel": 420.93,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 320.61,
+      "premium": 386.09,
+      "diesel": 414.31,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 324.4,
+      "premium": 389.88,
+      "diesel": 419.99,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Puerto Rico Energy LLC / Puma",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 330.1,
+      "premium": 394.44,
+      "diesel": 420.95,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 328.2,
+      "premium": 392.54,
+      "diesel": 419.05,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 333.89,
+      "premium": 398.23,
+      "diesel": 424.74,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "TORAL / SHELL",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 325.92,
+      "premium": 390.28,
+      "diesel": 420.55,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 322.14,
+      "premium": 386.49,
+      "diesel": 416.76,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 325.92,
+      "premium": 390.28,
+      "diesel": 420.55,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Best Pet. Corp. / Gulf",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 313.9,
+      "premium": 363.9,
+      "diesel": 391.9,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 309.9,
+      "premium": 359.9,
+      "diesel": 385.9,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 318.9,
+      "premium": 368.9,
+      "diesel": 394.9,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "BVI Gas Inc DBA / Cabo Rojo Gas & Oil / Ultra top Fuel",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 315.9,
+      "premium": 365.9,
+      "diesel": 393.9,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 313.5,
+      "premium": 363.5,
+      "diesel": 391.5,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 323.5,
+      "premium": 373.5,
+      "diesel": 401.5,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Ecomaxx / Peerless Oil",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 323.16,
+      "premium": 381.24,
+      "diesel": 420.93,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 315.59,
+      "premium": 373.67,
+      "diesel": 414.31,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 319.38,
+      "premium": 377.46,
+      "diesel": 419.99,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Sunoco / Peerless Oil",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 328.18,
+      "premium": 399.27,
+      "diesel": 420.93,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 320.61,
+      "premium": 391.7,
+      "diesel": 414.31,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 324.4,
+      "premium": 395.49,
+      "diesel": 419.99,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Bitas's Fuel Corp.",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 314.95,
+      "premium": 364.95,
+      "diesel": 392.55,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 309.27,
+      "premium": 359.27,
+      "diesel": 388.76,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 316.84,
+      "premium": 366.84,
+      "diesel": 396.33,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "American Petroleum",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 324.9,
+      "premium": 381.9,
+      "diesel": 393.9,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 321.9,
+      "premium": 380.9,
+      "diesel": 390.9,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 329.9,
+      "premium": 389.9,
+      "diesel": 399.9,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Puerto Rico Energy LLC / Texaco",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 330.1,
+      "premium": 394.44,
+      "diesel": 420.95,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 328.2,
+      "premium": 392.54,
+      "diesel": 419.05,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 333.89,
+      "premium": 398.23,
+      "diesel": 424.74,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Best Pet. Corp. / Phillips 66",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 311.9,
+      "premium": 361.9,
+      "diesel": 389.9,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 307.9,
+      "premium": 357.9,
+      "diesel": 383.9,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 316.9,
+      "premium": 366.9,
+      "diesel": 392.9,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   },
+   {
+    "name": "Best Pet. Corp. / 76",
+    "rows": [
+     {
+      "date": "2026-12-15",
+      "regular": 311.9,
+      "premium": 361.9,
+      "diesel": 389.9,
+      "diesel_date": "2026-12-15"
+     },
+     {
+      "date": "2026-12-16",
+      "regular": 307.9,
+      "premium": 357.9,
+      "diesel": 383.9,
+      "diesel_date": "2026-12-16"
+     },
+     {
+      "date": "2026-12-17",
+      "regular": 316.9,
+      "premium": 366.9,
+      "diesel": 392.9,
+      "diesel_date": "2026-12-17"
+     }
+    ]
+   }
   ]
  },
- "generated": "2026-12-16T22:27"
+ "generated": "2026-12-17T16:33"
 }
